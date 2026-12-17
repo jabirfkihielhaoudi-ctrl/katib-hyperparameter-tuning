@@ -1,0 +1,74 @@
+apiVersion: kubeflow.org/v1beta1
+kind: Experiment
+
+metadata:
+  name: randomforest-optimization
+  namespace: kubeflow
+
+spec:
+  objective:
+    type: maximize
+    objectiveMetricName: accuracy
+
+  algorithm:
+    algorithmName: random
+
+  parallelTrialCount: 2
+  maxTrialCount: 8
+  maxFailedTrialCount: 2
+
+  metricsCollectorSpec:
+    collector:
+      kind: StdOut
+
+  parameters:
+    - name: n_estimators
+      parameterType: int
+      feasibleSpace:
+        min: "20"
+        max: "120"
+
+    - name: max_depth
+      parameterType: int
+      feasibleSpace:
+        min: "2"
+        max: "12"
+
+    - name: min_samples_split
+      parameterType: int
+      feasibleSpace:
+        min: "2"
+        max: "10"
+
+  trialTemplate:
+    primaryContainerName: training-container
+
+    trialParameters:
+      - name: n_estimators
+        reference: n_estimators
+
+      - name: max_depth
+        reference: max_depth
+
+      - name: min_samples_split
+        reference: min_samples_split
+
+    trialSpec:
+      apiVersion: batch/v1
+      kind: Job
+      spec:
+        backoffLimit: 0
+        template:
+          spec:
+            containers:
+              - name: training-container
+                image: katib-iris:v1
+                imagePullPolicy: Never
+                command:
+                  - python
+                  - /app/train.py
+                args:
+                  - "--n_estimators=${trialParameters.n_estimators}"
+                  - "--max_depth=${trialParameters.max_depth}"
+                  - "--min_samples_split=${trialParameters.min_samples_split}"
+            restartPolicy: Never

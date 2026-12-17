@@ -1,0 +1,64 @@
+name: Katib Experiment
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  run-katib:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Create Kubernetes cluster
+        uses: helm/kind-action@v1.12.0
+        with:
+          cluster_name: katib
+
+      - name: Build Docker image
+        run: docker build -t katib-iris:v1 .
+
+      - name: Load Docker image
+        run: kind load docker-image katib-iris:v1 --name katib
+
+      - name: Install Katib
+        run: |
+          kubectl apply -k "github.com/kubeflow/katib.git/manifests/v1beta1/installs/katib-standalone?ref=v0.19.0"
+
+          kubectl label namespace kubeflow katib.kubeflow.org/metrics-collector-injection=enabled --overwrite
+
+          kubectl wait --for=condition=Available deployment --all -n kubeflow --timeout=600s
+
+          kubectl get pods -n kubeflow
+
+      - name: Run Katib experiment
+        run: |
+          kubectl apply -f experiment.yaml
+
+          kubectl wait --for=condition=Succeeded experiment/randomforest-optimization -n kubeflow --timeout=600s
+
+      - name: Save experiment results
+        if: always()
+        run: |
+          mkdir -p results
+
+          kubectl get pods -n kubeflow || true
+          kubectl get trials -n kubeflow || true
+
+          kubectl describe experiment randomforest-optimization -n kubeflow | tee results/summary.txt
+
+          kubectl get experiment randomforest-optimization -n kubeflow -o json > results/experiment.json
+
+          kubectl get trials -n kubeflow -o json > results/trials.json
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: katib-results
+          path: results/.github/workflows/katib.yml

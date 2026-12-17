@@ -26,13 +26,14 @@ jobs:
       - name: Load Docker image
         run: kind load docker-image katib-iris:v1 --name katib
 
-      - name: Install Katib
+      - name: Install Katib with PostgreSQL
         run: |
-          kubectl apply -k "github.com/kubeflow/katib.git/manifests/v1beta1/installs/katib-standalone?ref=v0.19.0"
+          kubectl apply -k "github.com/kubeflow/katib.git/manifests/v1beta1/installs/katib-standalone-postgres?ref=v0.19.0"
 
           kubectl label namespace kubeflow katib.kubeflow.org/metrics-collector-injection=enabled --overwrite
 
-          kubectl wait --for=condition=Available deployment --all -n kubeflow --timeout=600s
+          kubectl wait --for=condition=Available \
+            deployment --all -n kubeflow --timeout=600s
 
           kubectl get pods -n kubeflow
 
@@ -40,7 +41,9 @@ jobs:
         run: |
           kubectl apply -f experiment.yaml
 
-          kubectl wait --for=condition=Succeeded experiment/randomforest-optimization -n kubeflow --timeout=600s
+          kubectl wait --for=condition=Succeeded \
+            experiment/randomforest-optimization \
+            -n kubeflow --timeout=600s
 
       - name: Save experiment results
         if: always()
@@ -50,15 +53,24 @@ jobs:
           kubectl get pods -n kubeflow || true
           kubectl get trials -n kubeflow || true
 
-          kubectl describe experiment randomforest-optimization -n kubeflow | tee results/summary.txt
+          kubectl describe experiment randomforest-optimization \
+            -n kubeflow > results/summary.txt 2>&1 || true
 
-          kubectl get experiment randomforest-optimization -n kubeflow -o json > results/experiment.json
+          kubectl get experiment randomforest-optimization \
+            -n kubeflow -o json > results/experiment.json || true
 
-          kubectl get trials -n kubeflow -o json > results/trials.json
+          kubectl get trials -n kubeflow \
+            -o json > results/trials.json || true
+
+          kubectl get events -n kubeflow \
+            > results/events.txt || true
+
+          kubectl logs deployment/katib-db-manager \
+            -n kubeflow --tail=100 || true
 
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: katib-results
-          path: results/.github/workflows/katib.yml
+          path: results/

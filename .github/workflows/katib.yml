@@ -32,8 +32,7 @@ jobs:
 
           kubectl label namespace kubeflow katib.kubeflow.org/metrics-collector-injection=enabled --overwrite
 
-          kubectl wait --for=condition=Available \
-            deployment --all -n kubeflow --timeout=600s
+          kubectl wait --for=condition=Available deployment --all -n kubeflow --timeout=600s
 
           kubectl get pods -n kubeflow
 
@@ -41,9 +40,7 @@ jobs:
         run: |
           kubectl apply -f experiment.yaml
 
-          kubectl wait --for=condition=Succeeded \
-            experiment/randomforest-optimization \
-            -n kubeflow --timeout=600s
+          kubectl wait --for=condition=Succeeded experiment/randomforest-optimization -n kubeflow --timeout=600s
 
       - name: Save experiment results
         if: always()
@@ -51,25 +48,21 @@ jobs:
           mkdir -p results
 
           kubectl get pods -n kubeflow || true
+
           kubectl get trials -n kubeflow || true
 
-          kubectl describe experiment randomforest-optimization \
-            -n kubeflow > results/summary.txt 2>&1 || true
+          kubectl describe experiment randomforest-optimization -n kubeflow > results/summary.txt 2>&1 || true
 
-          kubectl get experiment randomforest-optimization \
-            -n kubeflow -o json > results/experiment.json || true
+          kubectl get experiment randomforest-optimization -n kubeflow -o json > results/experiment.json || true
 
-          kubectl get trials -n kubeflow \
-            -o json > results/trials.json || true
+          kubectl get trials -n kubeflow -o json > results/trials.json || true
 
-          kubectl get events -n kubeflow \
-            > results/events.txt || true
+          kubectl get events -n kubeflow > results/events.txt || true
 
-          kubectl logs deployment/katib-db-manager \
-            -n kubeflow --tail=100 || true
+          kubectl logs deployment/katib-db-manager -n kubeflow --tail=100 || true
 
-               - name: Generate dashboard
-       run: |
+      - name: Generate dashboard
+        run: |
           python3 -m venv /tmp/katib-viz
           source /tmp/katib-viz/bin/activate
           pip install pandas matplotlib

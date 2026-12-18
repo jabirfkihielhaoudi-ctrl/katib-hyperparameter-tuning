@@ -31,3 +31,7 @@ Accéder à Actions > Katib Experiment > Run workflow. Le cluster est créé aut
 
 ## Limites
 Les résultats correspondent au jeu de validation. Une évaluation sur un jeu de test indépendant est nécessaire pour confirmer la généralisation du modèle.
+
+## Dashboard des résultats
+
+![Kubeflow Katib Dashboard](dashboard.png)

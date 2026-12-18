@@ -41,6 +41,7 @@ spec:
         max: "10"
 
   trialTemplate:
+    retain: true
     primaryContainerName: training-container
 
     trialParameters:

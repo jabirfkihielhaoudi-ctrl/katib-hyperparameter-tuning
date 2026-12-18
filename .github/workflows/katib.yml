@@ -68,13 +68,13 @@ jobs:
           kubectl logs deployment/katib-db-manager \
             -n kubeflow --tail=100 || true
 
-           - name: Generate dashboard
-        run: |
+               - name: Generate dashboard
+       run: |
           python3 -m venv /tmp/katib-viz
           source /tmp/katib-viz/bin/activate
           pip install pandas matplotlib
           python visualize.py
-          
+
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@v4
